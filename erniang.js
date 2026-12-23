@@ -1,7 +1,8 @@
 // 锦二娘：人物动作、气泡、史书。不依赖酒馆，换个网页也能用。
 const ANIM = { idle: [0, 2], blink: [2, 1], walk: [3, 8], walkl: [11, 8], look: [19, 4], flap: [23, 4], cover: [27, 3], wave: [30, 2], hug: [32, 3], sit: [35, 3], sleep: [38, 2], read: [40, 6], cake: [46, 12], lift: [58, 2], write: [60, 10] };
+const MANIM = {idle: [0, 2], blink: [2, 1], walk: [3, 8], walkl: [11, 8], look: [19, 2], wave: [21, 2], cover: [23, 3], lift: [26, 2], sit: [28, 3], bear: [31, 4], doll: [35, 6], ham: [41, 4], phone: [45, 4], book: [49, 5]}, MROW = 7;
 const FW = 96, OW = 128, FH = 176, COL = 8, ROW = 9, EMO = ['?', '!', 'h', 'z', 'n'];
-const DEF = { show: true, wait: true, idle: true, walk: true, size: 0, night: null, read: {}, at: null };
+const DEF = { modern: true, show: true, wait: true, idle: true, walk: true, size: 0, night: null, read: {}, at: null };
 
 const CSS = `
 :host{all:initial;--paper:#fbfcfa;--ink:#1d2430;--soft:#5b6675;--line:#d9dfdf;--wash:#eef3f0;--cover:#1f3a5f;--oncover:#f3f7fb;--red:#b03343;--jade:#2f6f69}
@@ -148,16 +149,16 @@ export async function start(o) {
   const put = (nx, ny) => { x = Math.min(Math.max(nx, -w * .18), Math.max(0, innerWidth - w * .82)); y = Math.min(Math.max(ny, Math.min(h * .84, innerHeight)), innerHeight); box.style.transform = `translate3d(${Math.round(x)}px,${Math.round(y - h)}px,0)`; place(); };
   let tome = null;     // 正翻着哪一朝的书
   const draw = () => {
-    const t = tome && /^(read|hug)$/.test(name) ? tome : 'erniang.png';
+    const mod = S.modern && !waiting && !tome && MANIM[name], t = tome && /^(read|hug)$/.test(name) ? tome : mod ? 'modern.png' : 'erniang.png';
     if (sp.dataset.t !== t) { sp.dataset.t = t; sp.style.backgroundImage = `url("${o.img(t)}")`; }
     if (t !== 'erniang.png') { sp.style.backgroundSize = `${w * 7}px ${h}px`; sp.style.backgroundPosition = `${-(name === 'hug' ? 6 : fi % 6) * w}px 0`; return; }
-    sp.style.backgroundSize = `${w * COL}px ${h * ROW}px`; const [a, n] = ANIM[name], k = a + fi % n; sp.style.backgroundPosition = `${-(k % COL) * w}px ${-Math.floor(k / COL) * h}px`; };
+    const [a, n] = (mod ? MANIM : ANIM)[name] || ANIM.idle, k = a + fi % n; sp.style.backgroundSize = `${w * COL}px ${h * (mod ? MROW : ROW)}px`; sp.style.backgroundPosition = `${-(k % COL) * w}px ${-Math.floor(k / COL) * h}px`; };
   function size() {
     const cx = x == null ? null : x + w / 2; z = crisp(S.size || (phone() ? 1 : 1.5)); w = OW * z; h = FH * z;
     box.style.width = w + 'px'; box.style.height = h + 'px'; 
     em.style.width = 18 * z + 'px'; em.style.height = 19.5 * z + 'px'; em.style.backgroundSize = `${90 * z}px ${19.5 * z}px`; draw(); if (cx != null) put(cx - w / 2, y);
   }
-  function pose(n, f = 0) { clearTimeout(ft); name = n; fi = f; low = /sit|sleep|read|cake|write/.test(n); hit.style.height = (low ? 68 : 90) + '%'; em.style.left = w * .59 + 'px'; em.style.top = (low ? h * .2 : -h * .02) + 'px'; draw(); place(); }
+  function pose(n, f = 0) { clearTimeout(ft); name = n; fi = f; low = /sit|sleep|read|cake|write|bear|doll|phone|book|ham/.test(n); hit.style.height = (low ? 68 : 90) + '%'; em.style.left = w * .59 + 'px'; em.style.top = (low ? h * .2 : -h * .02) + 'px'; draw(); place(); }
   function loop(n, seq, ms) { pose(n, seq[0]); let i = 0; const go = () => { i = (i + 1) % seq.length; fi = seq[i]; draw(); ft = setTimeout(go, ms); }; ft = setTimeout(go, ms); }
   const mood = k => { const i = EMO.indexOf(k); em.hidden = i < 0; if (i >= 0) em.style.backgroundPosition = `${-i * 18 * z}px 0`; };
 
@@ -183,9 +184,15 @@ export async function start(o) {
   async function life() {
     await rest(rnd(2000, 5000));
     if (S.idle && !back && !D.hidden && bub.hidden && Date.now() - last > talkGap && Date.now() - poke > 4000) { const q = next(); if (q) { talk(lines(q.e).slice(0, 2).join(''), [q.d, q.e.id]); talkGap = gap(); await rest(3000); } }
-    if (Date.now() - poke > 24e4 && !back) { pose('sit'); await nap(1000); loop('sleep', [0, 1], 1300); mood('z'); while (Date.now() - poke > 24e4) await nap(800); mood(null); return; }
+    const M_ = S.modern;
+    if (Date.now() - poke > 24e4 && !back) { if (M_) { pose('sit', 2); await nap(800); loop('ham', [0, 1, 2, 3, 2, 1], 520); } else { pose('sit'); await nap(1000); loop('sleep', [0, 1], 1300); } mood('z'); while (Date.now() - poke > 24e4) await nap(800); mood(null); return; }
     if (Math.abs(y - ground()) > 6) return walk(x);
-    const c = pick(['walk', 'walk', 'walk', 'flap', 'sit', 'cake', 'cover', 'write', 'write']);
+    const c = pick(M_ ? ['walk', 'walk', 'walk', 'bear', 'doll', 'phone', 'book', 'ham'] : ['walk', 'walk', 'walk', 'flap', 'sit', 'cake', 'cover', 'write', 'write']);
+    if (c === 'bear') { pose('sit'); await nap(600); for (let n = 0; n < rnd(4, 7); n++) { pose('bear', 0); await nap(rnd(1400, 2400)); pose('bear', pick([1, 1, 2, 3])); await nap(rnd(300, 1600)); } pose('sit'); await nap(700); return; }
+    if (c === 'doll') { pose('sit'); await nap(500); for (const [f, ms] of [[0, 1500], [1, 1200], [2, 700], [3, 1400], [4, 700], [5, 1300], [0, 1300], [1, 900], [2, 700], [3, 1800]]) { pose('doll', f); await nap(ms); } mood('h'); pose('sit'); await nap(1200); mood(null); return; }
+    if (c === 'phone') { pose('sit'); await nap(500); for (let n = 0; n < rnd(6, 10); n++) { const f = pick([0, 1, 0, 1, 3, 2]); pose('phone', f); await nap(f === 2 ? 1200 : rnd(300, 700)); } pose('sit'); await nap(600); return; }
+    if (c === 'book') { pose('sit'); await nap(500); for (let n = 0; n < rnd(3, 5); n++) { pose('book', 0); await nap(rnd(1500, 2500)); pose('book', 1); await nap(rnd(1200, 2000)); pose('book', 2); await nap(380); pose('book', pick([0, 3, 4])); await nap(700); } pose('sit'); await nap(700); return; }
+    if (c === 'ham') { pose('sit', 2); await nap(700); loop('ham', [0, 1, 2, 3, 2, 1], 520); mood('z'); await nap(rnd(9000, 16000)); mood(null); pose('sit'); await nap(900); return; }
     if (c === 'walk') { if (!S.walk || calm) return; const m = Math.max(0, innerWidth - w); let tx = x + pick([-1, 1]) * rnd(w * .4, w * 1.9); if (tx < 0 || tx > m) tx = x < m / 2 ? rnd(m / 2, m) : rnd(0, m / 2); return walk(tx); }
     if (c === 'flap') { for (let i = 0; i < 4; i++) await once('flap', [0, 1, 2, 3], 130); return; }
     if (c === 'write') {      // 坐到案前，摊开简册，拔笔写几行，收笔合卷
@@ -221,7 +228,7 @@ export async function start(o) {
   let moved = false;
   hit.addEventListener('pointerdown', e => { if (e.button) return; moved = false; drag = { x: e.clientX, y: e.clientY, l: e.clientX - x, t: e.clientY - y }; try { hit.setPointerCapture(e.pointerId); } catch (_) {} });
   hit.addEventListener('pointermove', e => { if (!drag) return; if (!moved) { if (Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 7) return; moved = true; hush(); tok++; loop('lift', [0, 1], 170); mood('!'); box.classList.add('up'); } put(e.clientX - drag.l, e.clientY - drag.t); });
-  const drop = () => { if (!drag) return; drag = null; box.classList.remove('up'); if (moved) run(async () => { pose('blink'); await nap(220); if (Math.random() < .6) talk(pick(['放我下来……哦，下来了。', '冠歪了没有？', '拎人之前，先说一声嘛。'])); pose('cover', 0); await nap(1200); if (waiting && S.wait) return tell(); await rest(800); }); };
+  const drop = () => { if (!drag) return; drag = null; box.classList.remove('up'); if (moved) run(async () => { pose('blink'); await nap(220); if (Math.random() < .6) talk(pick(['放我下来……哦，下来了。', S.modern ? '耳朵压歪了没有？' : '冠歪了没有？', '拎人之前，先说一声嘛。'])); pose('cover', 0); await nap(1200); if (waiting && S.wait) return tell(); await rest(800); }); };
   ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(t => hit.addEventListener(t, drop));
   hit.addEventListener('click', () => { if (moved) { moved = false; return; } const l = !bub.hidden && link; hush(); l ? open(l[0], l[1]) : open(); });
 
@@ -495,7 +502,7 @@ export async function start(o) {
   function settings() {
     const ck = (k, t) => { const i = el('input'); i.type = 'checkbox'; i.checked = S[k]; i.addEventListener('change', () => api.set(k, i.checked)); return el('label', '', t, [i]); };
     const seg = (t, k, a) => el('div', 'ln', t, [el('div', '', null, a.map(([n, v]) => { const b = btn('', n, () => { S[k] = v; save(); size(); paint(); settings(); }); b.setAttribute('aria-pressed', String(S[k] === v)); return b; }))]);
-    show(btn('bk', '← 回到书里', () => dynasty((cur && cur.id) || 'tang')), el('div', 'set', null, [ck('show', '让二娘出来走动'), ck('walk', '许她走来走去'), ck('wait', '等消息时讲史'), ck('idle', '平时也念叨'), seg('个头', 'size', [['自动', 0], ['小', 1], ['中', 1.5], ['大', 2]]), seg('书页', 'night', [['自动', null], ['白天', false], ['夜里', true]]), seg('生僻字注音', 'zy', [['开', true], ['关', false]])]),
+    show(btn('bk', '← 回到书里', () => dynasty((cur && cur.id) || 'tang')), el('div', 'set', null, [ck('show', '让二娘出来走动'), ck('walk', '许她走来走去'), ck('wait', '等消息时讲史'), ck('idle', '平时也念叨'), seg('日常装扮', 'modern', [['现代', true], ['古装', false]]), seg('个头', 'size', [['自动', 0], ['小', 1], ['中', 1.5], ['大', 2]]), seg('书页', 'night', [['自动', null], ['白天', false], ['夜里', true]]), seg('生僻字注音', 'zy', [['开', true], ['关', false]])]),
       el('p', 'note', '凡标了出处的引文，都逐字对过所列史书的电子本。白话叙述照史书和通行说法写成；没有引文的条目、“存疑”里的后人看法，没有逐条核对原书。'));
   }
   function open(d, id) {
