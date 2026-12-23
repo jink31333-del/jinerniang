@@ -58,7 +58,7 @@ h3{margin:24px 0 4px;font:600 19px/1.4 "Songti SC","Noto Serif SC","STSong",seri
 .row:hover{background:var(--wash)}.row .y{color:var(--red);font-variant-numeric:tabular-nums}.row em{font-style:normal;font-size:13px;color:var(--soft)}
 .row small{display:block;font-size:14px;color:var(--soft);line-height:1.5}
 mark{background:none;color:var(--red);font-weight:600}
-ruby{ruby-position:over}rt{font-size:.58em;line-height:1;color:var(--soft);font-weight:400;letter-spacing:0;font-family:system-ui,sans-serif;text-decoration:none}.win{position:relative}.pn{all:unset;cursor:pointer;color:var(--jade);text-decoration:underline dotted;text-decoration-color:var(--jade);text-decoration-thickness:1.5px;text-underline-offset:4px}.pn:hover{color:var(--jade)}.pn:focus-visible{outline:2px solid var(--jade)}
+ruby{ruby-position:over}.zy{white-space:nowrap}.zc{position:relative;display:inline-block}.zc i{position:absolute;left:50%;bottom:100%;transform:translateX(-50%);margin-bottom:-.15em;font-size:.58em;font-style:normal;line-height:1;color:var(--soft);font-weight:400;letter-spacing:0;white-space:nowrap;font-family:system-ui,sans-serif;text-decoration:none;pointer-events:none}.win{position:relative}.pn{all:unset;cursor:pointer;color:var(--jade);text-decoration:underline dotted;text-decoration-color:var(--jade);text-decoration-thickness:1.5px;text-underline-offset:4px}.pn:hover{color:var(--jade)}.pn:focus-visible{outline:2px solid var(--jade)}
 .pop{position:absolute;z-index:9;background:var(--paper);color:var(--ink);border:1px solid var(--line);border-top:3px solid var(--jade);border-radius:4px;box-shadow:0 8px 24px rgba(0,0,0,.18);padding:12px 14px 8px;font-size:15px;line-height:1.65}
 .pop h5{margin:0 0 4px;font:600 18px/1.35 "Songti SC","Noto Serif SC","STSong",serif}.pop h5 small{margin-left:8px;font:13px system-ui,"PingFang SC",sans-serif;color:var(--red)}.pop p{margin:0}
 .pb{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:8px}.pb span{flex:1;font-size:13px;color:var(--soft)}.pb button{min-height:40px;padding:0 12px;border:1px solid var(--line);border-radius:3px;background:none;color:var(--jade)}.pb .px{color:var(--soft)}
@@ -101,7 +101,7 @@ export async function start(o) {
   let PP = [], NO = []; try { const q = await o.json('ppl.json'); PP = q.p; NO = q.no; } catch (_) {}
   let ZY = null, ZRE = null; if (S.zy == null) S.zy = true;
   try { ZY = await o.json('zy.json'); const ks = Object.keys(ZY.t).sort((p, q) => q.length - p.length); ZRE = new RegExp((ks.length ? ks.join('|') + '|' : '') + '[' + Object.keys(ZY.c).join('') + ']', 'g'); } catch (_) {}
-  const rb = (x, py) => { const r = el('ruby'), p = py.split(' '); [...x].forEach((c, i) => r.append(c, el('rt', '', p[i] || ''))); return r; };
+  const rb = (x, py) => { const r = el('span', 'zy'), p = py.split(' '); [...x].forEach((c, i) => { const q = el('span', 'zc', c); if (p[i]) q.append(el('i', '', p[i])); r.append(q); }); return r; };
   const zy = (t, seen) => { if (!ZRE || !S.zy || !t) return [t]; const out = []; let i = 0;
     for (const x of t.matchAll(ZRE)) { const k = x[0]; if (seen.has(k)) continue; seen.add(k); out.push(t.slice(i, x.index), rb(k, ZY.t[k] || ZY.c[k])); i = x.index + k.length; }
     out.push(t.slice(i)); return out; };
