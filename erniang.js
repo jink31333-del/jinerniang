@@ -151,7 +151,7 @@ export async function start(o) {
   const draw = () => {
     const mod = S.modern && !waiting && !tome && MANIM[name], t = tome && /^(read|hug)$/.test(name) ? tome : mod ? 'modern.png' : 'erniang.png';
     if (sp.dataset.t !== t) { sp.dataset.t = t; sp.style.backgroundImage = `url("${o.img(t)}")`; }
-    if (t !== 'erniang.png') { sp.style.backgroundSize = `${w * 7}px ${h}px`; sp.style.backgroundPosition = `${-(name === 'hug' ? 6 : fi % 6) * w}px 0`; return; }
+    if (t !== 'erniang.png' && t !== 'modern.png') { sp.style.backgroundSize = `${w * 7}px ${h}px`; sp.style.backgroundPosition = `${-(name === 'hug' ? 6 : fi % 6) * w}px 0`; return; }
     const [a, n] = (mod ? MANIM : ANIM)[name] || ANIM.idle, k = a + fi % n; sp.style.backgroundSize = `${w * COL}px ${h * (mod ? MROW : ROW)}px`; sp.style.backgroundPosition = `${-(k % COL) * w}px ${-Math.floor(k / COL) * h}px`; };
   function size() {
     const cx = x == null ? null : x + w / 2; z = crisp(S.size || (phone() ? 1 : 1.5)); w = OW * z; h = FH * z;
@@ -228,7 +228,7 @@ export async function start(o) {
   let moved = false;
   hit.addEventListener('pointerdown', e => { if (e.button) return; moved = false; drag = { x: e.clientX, y: e.clientY, l: e.clientX - x, t: e.clientY - y }; try { hit.setPointerCapture(e.pointerId); } catch (_) {} });
   hit.addEventListener('pointermove', e => { if (!drag) return; if (!moved) { if (Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 7) return; moved = true; hush(); tok++; loop('lift', [0, 1], 170); mood('!'); box.classList.add('up'); } put(e.clientX - drag.l, e.clientY - drag.t); });
-  const drop = () => { if (!drag) return; drag = null; box.classList.remove('up'); if (moved) run(async () => { pose('blink'); await nap(220); if (Math.random() < .6) talk(pick(['放我下来……哦，下来了。', S.modern ? '耳朵压歪了没有？' : '冠歪了没有？', '拎人之前，先说一声嘛。'])); pose('cover', 0); await nap(1200); if (waiting && S.wait) return tell(); await rest(800); }); };
+  const drop = () => { if (!drag) return; drag = null; box.classList.remove('up'); if (moved) run(async () => { pose('blink'); await nap(220); if (Math.random() < .6) talk(pick(['放我下来……哦，下来了。', S.modern ? '头发压乱了没有？' : '冠歪了没有？', '拎人之前，先说一声嘛。'])); pose('cover', 0); await nap(1200); if (waiting && S.wait) return tell(); await rest(800); }); };
   ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(t => hit.addEventListener(t, drop));
   hit.addEventListener('click', () => { if (moved) { moved = false; return; } const l = !bub.hidden && link; hush(); l ? open(l[0], l[1]) : open(); });
 
