@@ -1,0 +1,11 @@
+{
+  "display_name": "锦二娘讲史",
+  "loading_order": 100,
+  "requires": [],
+  "optional": [],
+  "js": "index.js",
+  "css": "",
+  "author": "Eve",
+  "version": "0.50.0",
+  "auto_update": false
+}
