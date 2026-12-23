@@ -1,6 +1,6 @@
 // 锦二娘：人物动作、气泡、史书。不依赖酒馆，换个网页也能用。
 const ANIM = { idle: [0, 2], blink: [2, 1], walk: [3, 8], walkl: [11, 8], look: [19, 4], flap: [23, 4], cover: [27, 3], wave: [30, 2], hug: [32, 3], sit: [35, 3], sleep: [38, 2], read: [40, 6], cake: [46, 12], lift: [58, 2], write: [60, 10] };
-const MANIM = {idle: [0, 2], blink: [2, 1], walk: [3, 8], walkl: [11, 8], look: [19, 2], wave: [21, 2], cover: [23, 3], lift: [26, 2], sit: [28, 3], bear: [31, 4], doll: [35, 6], ham: [41, 4], phone: [45, 4], book: [49, 5]}, MROW = 7;
+const MANIM = {idle: [0, 2], blink: [2, 1], walk: [3, 8], walkl: [11, 8], look: [19, 4], wave: [23, 2], cover: [25, 3], lift: [28, 2], sit: [30, 3], bear: [33, 4], doll: [37, 6], ham: [43, 4], phone: [47, 4], book: [51, 5]}, MROW = 7;
 const FW = 96, OW = 128, FH = 176, COL = 8, ROW = 9, EMO = ['?', '!', 'h', 'z', 'n'];
 const DEF = { modern: true, show: true, wait: true, idle: true, walk: true, size: 0, night: null, read: {}, at: null };
 
