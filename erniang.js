@@ -2,7 +2,7 @@
 const ANIM = { idle: [0, 2], blink: [2, 1], walk: [3, 8], walkl: [11, 8], look: [19, 4], flap: [23, 4], cover: [27, 3], wave: [30, 2], hug: [32, 3], sit: [35, 3], sleep: [38, 2], read: [40, 6], cake: [46, 12], lift: [58, 2], write: [60, 10] };
 const MANIM = {idle: [0, 2], blink: [2, 1], walk: [3, 8], walkl: [11, 8], look: [19, 4], wave: [23, 2], cover: [25, 3], lift: [28, 2], sit: [30, 3], bear: [33, 4], doll: [37, 6], ham: [43, 4], phone: [47, 4], book: [51, 5]}, MROW = 7;
 const FW = 96, OW = 128, FH = 176, COL = 8, ROW = 9, EMO = ['?', '!', 'h', 'z', 'n'];
-const DEF = { modern: true, show: true, wait: true, idle: true, walk: true, size: 0, night: null, read: {}, at: null };
+const DEF = { modern: true, lounge: 'sofa', show: true, wait: true, idle: true, walk: true, size: 0, night: null, read: {}, at: null };
 
 const CSS = `
 :host{all:initial;--paper:#fbfcfa;--ink:#1d2430;--soft:#5b6675;--line:#d9dfdf;--wash:#eef3f0;--cover:#1f3a5f;--oncover:#f3f7fb;--red:#b03343;--jade:#2f6f69}
@@ -19,7 +19,7 @@ button,input{font:inherit;color:inherit}button{cursor:pointer}
 @keyframes pop{from{transform:translateY(6px);opacity:0}}
 .b{position:fixed;z-index:8991;max-width:min(290px,calc(100vw - 16px));padding:11px 14px;border:1.5px solid #4d6b5c;border-radius:12px;background:#fbfdf9;color:#26352d;font:15px/1.6 "PingFang SC","Microsoft YaHei",system-ui,sans-serif;text-align:left;box-shadow:0 4px 14px rgba(20,30,25,.16)}
 .b::after{content:"";position:absolute;left:var(--t);bottom:-7px;width:11px;height:11px;background:inherit;border:solid #4d6b5c;border-width:0 1.5px 1.5px 0;transform:rotate(45deg)}
-.b.nt::after{display:none}.b small{display:block;margin-top:3px;font-size:13px;color:#2f6f69}
+.b.nt::after{display:none}.b small{display:block;margin-top:3px;font-size:13px;color:#2f6f69}.b .k{display:inline-block;margin:7px 6px 0 0;padding:2px 10px;border:1.5px solid #4d6b5c;border-radius:10px;font-size:13px;color:#2f6f69;cursor:pointer}.b .k[aria-pressed=true]{background:#2f6f69;color:#fbfdf9}
 .back{position:fixed;inset:0;z-index:99990;background:rgba(10,16,26,.5);display:grid;place-items:center;font:16px/1.75 "PingFang SC","Microsoft YaHei",system-ui,sans-serif;color:var(--ink)}
 .win{width:min(1000px,96vw);height:min(700px,94vh);height:min(700px,94dvh);display:grid;grid-template:auto minmax(0,1fr)/88px minmax(0,1fr);background:var(--paper);border-radius:6px;overflow:hidden;box-shadow:0 18px 60px rgba(0,0,0,.4)}
 .top{grid-column:1/-1;display:flex;align-items:center;gap:8px;padding:8px 10px 8px 18px;background:var(--cover);color:var(--oncover)}
@@ -139,7 +139,7 @@ export async function start(o) {
 
   // —— 人
   const box = el('div', 'p'), sp = el('div', 's'), em = el('div', 'e'), hit = el('button', 'h'), bub = el('button', 'b');
-  em.hidden = bub.hidden = true; hit.setAttribute('aria-label', '锦二娘，点她翻开史书，按住可以拎起来');
+  em.hidden = bub.hidden = true; hit.setAttribute('aria-label', '锦二娘，点她翻开史书或选待机，按住可以拎起来');
   sp.style.backgroundImage = `url("${o.img('erniang.png')}")`; em.style.backgroundImage = `url("${o.img('emote.png')}")`;
   box.append(el('div', 'sh'), sp, em, hit);
   const st = el('style', '', CSS); R.append(st, box, bub); D.body.append(host);
@@ -168,7 +168,12 @@ export async function start(o) {
   const hush = () => { clearTimeout(bt); bub.hidden = true; hold = false; };
   function talk(text, to, ms) { clearTimeout(bt); link = to || null; bub.textContent = text; if (to) bub.append(el('small', '', '翻到：' + find(to[0], to[1]).t)); bub.hidden = false; mood(null); place(); last = Date.now(); const t = ms || 3200 + text.length * 170; const bye = () => { if (hold) bt = setTimeout(bye, 1500); else bub.hidden = true; }; bt = setTimeout(bye, t); return t; }
   bub.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') hold = true; }); bub.addEventListener('pointerleave', () => { hold = false; });
-  bub.addEventListener('click', () => { const l = link; hush(); if (l) open(l[0], l[1]); });
+  function menu() {      // 锦小姐：点一下问你要她做什么
+    clearTimeout(bt); link = null; bub.textContent = pick(['锦小姐在。找我做什么？', '嗯？锦小姐听着呢。', '叫我锦小姐就好。要我干嘛？']);
+    const br = el('div'); for (const [k, t] of [['book', '翻史书'], ['stand', '站着陪你'], ['sofa', '窝沙发上']]) { const b = el('span', 'k', t); b.dataset.act = k; b.setAttribute('role', 'button'); if (k !== 'book') b.setAttribute('aria-pressed', String(S.lounge === k)); br.append(b); }
+    bub.append(br); bub.hidden = false; mood(null); place(); last = Date.now(); bt = setTimeout(function bye() { if (hold) return bt = setTimeout(bye, 800); bub.hidden = true; }, 7000);
+  }
+  bub.addEventListener('click', e => { const a = e.target.closest && e.target.closest('[data-act]'); if (a) { const k = a.dataset.act; hush(); if (k === 'book') return open(); S.lounge = k; save(); poke = Date.now(); run(async () => { if (k === 'sofa') { pose('sit'); await nap(700); talk(pick(['那我去沙发上窝着了。', '沙发最舒服。'])); await nap(1500); return; } else { pose('blink'); await nap(300); talk(pick(['好，就站这儿陪你。', '站着就站着。'])); } await rest(1500); }); return; } const l = link; hush(); if (l) open(l[0], l[1]); });
   // 抽一件：先抽没看过的，抽完一轮再洗牌
   let bag = [];
   const next = () => { if (!bag.length) { const a = every(), f = a.filter(q => !S.read[q.d + '/' + q.e.id]); bag = (f.length ? f : a).sort(() => Math.random() - .5); } return bag.pop(); };
@@ -182,9 +187,11 @@ export async function start(o) {
   function walk(tx) { return new Promise((ok, no) => { const t = tok, g = ground(); tx = Math.min(Math.max(tx, 0), Math.max(0, innerWidth - w)); const sx = x, sy = y, d = Math.hypot(tx - sx, g - sy); if (d < 4) return ok(); const sec = d / (32 * z + 16); let t0 = 0; loop(tx < sx ? 'walkl' : 'walk', [0, 1, 2, 3, 4, 5, 6, 7], 122); const step = n => { if (t !== tok) return no(STOP); t0 = t0 || n; const p = Math.min(1, (n - t0) / 1000 / sec); put(sx + (tx - sx) * p, sy + (g - sy) * p); p < 1 ? requestAnimationFrame(step) : (pose('idle'), ok()); }; requestAnimationFrame(step); }); }
   let poke = Date.now(); const gap = () => rnd(9e4, 2e5); let talkGap = 25e3;
   async function life() {
+    if (S.modern && !back) return lounge();
     await rest(rnd(2000, 5000));
     if (S.idle && !back && !D.hidden && bub.hidden && Date.now() - last > talkGap && Date.now() - poke > 4000) { const q = next(); if (q) { talk(lines(q.e).slice(0, 2).join(''), [q.d, q.e.id]); talkGap = gap(); await rest(3000); } }
     const M_ = S.modern;
+    if (M_ && !back) return lounge();
     if (Date.now() - poke > 24e4 && !back) { if (M_) { pose('sit', 2); await nap(800); loop('ham', [0, 1, 2, 3, 2, 1], 520); } else { pose('sit'); await nap(1000); loop('sleep', [0, 1], 1300); } mood('z'); while (Date.now() - poke > 24e4) await nap(800); mood(null); return; }
     if (Math.abs(y - ground()) > 6) return walk(x);
     const c = pick(M_ ? ['walk', 'walk', 'walk', 'bear', 'doll', 'phone', 'book', 'ham'] : ['walk', 'walk', 'walk', 'flap', 'sit', 'cake', 'cover', 'write', 'write']);
@@ -203,6 +210,23 @@ export async function start(o) {
     if (c === 'cover') { pose('cover', 0); await nap(1500); pose('cover', 1); await nap(150); pose('cover', 2); await nap(1200); return; }
     if (c === 'cake') { for (const [f, ms] of [[0, 1100], [1, 260], [2, 420], [3, 900], [4, 700], [5, 260], [6, 420], [7, 900], [8, 700], [9, 260], [10, 500], [11, 1200]]) { pose('cake', f); await nap(ms); } mood('n'); pose('sit'); await nap(1300); mood(null); return; }
     loop('sit', [0, 2, 0, 2, 1], 850); await nap(rnd(5000, 9000));
+  }
+  // —— 锦小姐的待机：站着就站着；窝沙发就在沙发上睡觉、玩人偶、看手机、看书、抱小熊，时不时碎碎念
+  const MUR = { phone: ['这条视频怎么又刷到了。', '嗯……再看五分钟。', '谁发的消息？哦，广告。', '外卖还有二十分钟。'], book: ['这一段写得真好。', '原来是这样……', '书比手机好看，偶尔。', '锦小姐今天也很有学问。'], doll: ['你站这儿，你坐那儿。', '这个小人偶跟我好像。', '给你们换个位置。'], bear: ['小熊借我抱一会儿。', '软乎乎的。'], ham: ['困了……眯一会儿。', '别吵锦小姐睡觉。'], stand: ['锦小姐站岗中。', '今天也要好好的。', '嗯……发会儿呆。', '腿有点酸了。'] };
+  const mur = k => { if (bub.hidden && Math.random() < .45) talk(pick(MUR[k])); };
+  async function lounge() {
+    if (S.idle && bub.hidden && Date.now() - last > talkGap && Date.now() - poke > 4000 && Math.random() < .5) { const q = next(); if (q) { talk(lines(q.e).slice(0, 2).join(''), [q.d, q.e.id]); talkGap = gap(); } }
+    if (S.lounge === 'stand') { await rest(rnd(5000, 9000)); if (Math.random() < .2) mur('stand'); if (Math.random() < .12) { loop('wave', [0, 1], 260); await nap(1300); } return; }
+    if (Math.abs(y - ground()) > 6) return walk(x);
+    if (Date.now() - poke > 24e4) { pose('sit', 2); await nap(800); loop('ham', [0, 1, 2, 3, 2, 1], 520); mood('z'); while (Date.now() - poke > 24e4 && S.lounge === 'sofa') await nap(800); mood(null); return; }
+    const c = pick(['phone', 'phone', 'book', 'book', 'doll', 'bear', 'ham', 'sit']);
+    if (c !== 'sit' && c !== 'ham') mur(c);
+    if (c === 'bear') { pose('sit'); await nap(600); for (let n = 0; n < rnd(4, 7); n++) { pose('bear', 0); await nap(rnd(1400, 2400)); pose('bear', pick([1, 1, 2, 3])); await nap(rnd(300, 1600)); } return; }
+    if (c === 'doll') { pose('sit'); await nap(500); for (const [f, ms] of [[0, 1500], [1, 1200], [2, 700], [3, 1400], [4, 700], [5, 1300], [0, 1300], [1, 900], [2, 700], [3, 1800]]) { pose('doll', f); await nap(ms); } mood('h'); pose('sit'); await nap(1200); mood(null); return; }
+    if (c === 'phone') { pose('sit'); await nap(500); for (let n = 0; n < rnd(8, 14); n++) { const f = pick([0, 1, 0, 1, 3, 2]); pose('phone', f); await nap(f === 2 ? 1200 : rnd(300, 700)); } return; }
+    if (c === 'book') { pose('sit'); await nap(500); for (let n = 0; n < rnd(3, 6); n++) { pose('book', 0); await nap(rnd(1500, 2500)); pose('book', 1); await nap(rnd(1200, 2000)); pose('book', 2); await nap(380); pose('book', pick([0, 3, 4])); await nap(700); } return; }
+    if (c === 'ham') { if (Math.random() < .5) mur('ham'); pose('sit', 2); await nap(700); loop('ham', [0, 1, 2, 3, 2, 1], 520); mood('z'); await nap(rnd(12000, 22000)); mood(null); pose('sit'); await nap(900); return; }
+    loop('sit', [0, 2, 0, 2, 1], 850); await nap(rnd(4000, 8000));
   }
   // —— 等消息：坐下翻书，一句一句讲；被打断就记住讲到哪儿，下回接着讲
   async function tell() {
@@ -230,7 +254,7 @@ export async function start(o) {
   hit.addEventListener('pointermove', e => { if (!drag) return; if (!moved) { if (Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 7) return; moved = true; hush(); tok++; loop('lift', [0, 1], 170); mood('!'); box.classList.add('up'); } put(e.clientX - drag.l, e.clientY - drag.t); });
   const drop = () => { if (!drag) return; drag = null; box.classList.remove('up'); if (moved) run(async () => { pose('blink'); await nap(220); if (Math.random() < .6) talk(pick(['放我下来……哦，下来了。', S.modern ? '头发压乱了没有？' : '冠歪了没有？', '拎人之前，先说一声嘛。'])); pose('cover', 0); await nap(1200); if (waiting && S.wait) return tell(); await rest(800); }); };
   ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(t => hit.addEventListener(t, drop));
-  hit.addEventListener('click', () => { if (moved) { moved = false; return; } const l = !bub.hidden && link; hush(); l ? open(l[0], l[1]) : open(); });
+  hit.addEventListener('click', () => { if (moved) { moved = false; return; } const l = !bub.hidden && link; hush(); if (l) return open(l[0], l[1]); if (S.modern && !waiting) return menu(); open(); });
 
   // —— 史书
   const night = () => S.night == null ? (D.documentElement.dataset.theme ? D.documentElement.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme:dark)').matches) : S.night;
@@ -502,7 +526,7 @@ export async function start(o) {
   function settings() {
     const ck = (k, t) => { const i = el('input'); i.type = 'checkbox'; i.checked = S[k]; i.addEventListener('change', () => api.set(k, i.checked)); return el('label', '', t, [i]); };
     const seg = (t, k, a) => el('div', 'ln', t, [el('div', '', null, a.map(([n, v]) => { const b = btn('', n, () => { S[k] = v; save(); size(); paint(); settings(); }); b.setAttribute('aria-pressed', String(S[k] === v)); return b; }))]);
-    show(btn('bk', '← 回到书里', () => dynasty((cur && cur.id) || 'tang')), el('div', 'set', null, [ck('show', '让二娘出来走动'), ck('walk', '许她走来走去'), ck('wait', '等消息时讲史'), ck('idle', '平时也念叨'), seg('日常装扮', 'modern', [['现代', true], ['古装', false]]), seg('个头', 'size', [['自动', 0], ['小', 1], ['中', 1.5], ['大', 2]]), seg('书页', 'night', [['自动', null], ['白天', false], ['夜里', true]]), seg('生僻字注音', 'zy', [['开', true], ['关', false]])]),
+    show(btn('bk', '← 回到书里', () => dynasty((cur && cur.id) || 'tang')), el('div', 'set', null, [ck('show', '让二娘出来走动'), ck('walk', '许她走来走去'), ck('wait', '等消息时讲史'), ck('idle', '平时也念叨'), seg('日常装扮', 'modern', [['锦小姐', true], ['二娘（古装）', false]]), seg('锦小姐待机', 'lounge', [['窝沙发', 'sofa'], ['站着', 'stand']]), seg('个头', 'size', [['自动', 0], ['小', 1], ['中', 1.5], ['大', 2]]), seg('书页', 'night', [['自动', null], ['白天', false], ['夜里', true]]), seg('生僻字注音', 'zy', [['开', true], ['关', false]])]),
       el('p', 'note', '凡标了出处的引文，都逐字对过所列史书的电子本。白话叙述照史书和通行说法写成；没有引文的条目、“存疑”里的后人看法，没有逐条核对原书。'));
   }
   function open(d, id) {
@@ -538,6 +562,6 @@ export async function start(o) {
     waiting(v) { if (v === waiting) return; waiting = v; if (!S.wait || box.hidden) return; hush(); if (v) { if (!drag) run(tell); } else if (!drag) idleAgain(); },
   };
   size(); put(Math.max(0, innerWidth - w * 1.1), ground()); visible(); paint();
-  run(async () => { loop('wave', [0, 1], 230); if (!box.hidden) talk('来了？点我翻书。'); await nap(1900); await rest(1500); });
+  run(async () => { loop('wave', [0, 1], 230); if (!box.hidden) talk(S.modern ? '来了？锦小姐在这儿，点我。' : '来了？点我翻书。'); await nap(1900); await rest(1500); });
   return api;
 }
