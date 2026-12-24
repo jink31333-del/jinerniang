@@ -168,14 +168,15 @@ export async function start(o) {
   const hush = () => { clearTimeout(bt); bub.hidden = true; hold = false; };
   function talk(text, to, ms) { clearTimeout(bt); if (box.hidden || !S.show) { bub.hidden = true; return ms || 3000; } link = to || null; bub.textContent = text; if (to) bub.append(el('small', '', '翻到：' + find(to[0], to[1]).t)); bub.hidden = false; mood(null); place(); last = Date.now(); const t = ms || 3200 + text.length * 170; const bye = () => { if (hold) bt = setTimeout(bye, 1500); else bub.hidden = true; }; bt = setTimeout(bye, t); return t; }
   bub.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') hold = true; }); bub.addEventListener('pointerleave', () => { hold = false; });
-  function menu() {      // 点一下：问你要她做什么，换装也在这里
-    if (box.hidden) return; clearTimeout(bt); link = null; const M_ = S.modern;
+  let mlink = null;
+  function menu(l) {      // 点一下：问你要她做什么，换装也在这里；她正在讲的那一段也能直接翻过去
+    if (box.hidden) return; clearTimeout(bt); link = null; mlink = l || null; const M_ = S.modern;
     bub.textContent = M_ ? pick(['锦小姐在。找我做什么？', '嗯？锦小姐听着呢。', '叫我锦小姐就好。要我干嘛？']) : pick(['二娘在。要翻书，还是换身衣裳？', '找二娘何事？']);
-    const br = el('div'), items = [['book', '翻史书'], ['dress', M_ ? '换成古装二娘' : '换成锦小姐']].concat(M_ ? [['stand', '站着陪你'], ['sofa', '窝沙发上']] : []);
+    const br = el('div'), items = (mlink ? [['here', '翻到刚才讲的']] : []).concat([['book', '翻史书'], ['dress', M_ ? '换成古装二娘' : '换成锦小姐']].concat(M_ ? [['stand', '站着陪你'], ['sofa', '窝沙发上']] : []));
     for (const [k, t] of items) { const b = el('span', 'k', t); b.dataset.act = k; b.setAttribute('role', 'button'); if (k === 'stand' || k === 'sofa') b.setAttribute('aria-pressed', String(S.lounge === k)); br.append(b); }
     bub.append(br); bub.hidden = false; mood(null); place(); last = Date.now(); bt = setTimeout(function bye() { if (hold) return bt = setTimeout(bye, 800); bub.hidden = true; }, 7000);
   }
-  bub.addEventListener('click', e => { const a = e.target.closest && e.target.closest('[data-act]'); if (a) { const k = a.dataset.act; hush(); if (k === 'book') return open(); if (k === 'dress') { S.modern = !S.modern; save(); poke = Date.now(); return run(async () => { pose('cover', 0); await nap(250); pose('blink'); await nap(250); talk(S.modern ? '换好了，现在是锦小姐。' : '换回来了，二娘在此。'); if (S.modern) return; loop('wave', [0, 1], 230); await nap(1200); await rest(1500); }); } S.lounge = k; save(); poke = Date.now(); run(async () => { if (k === 'sofa') { pose('sit'); await nap(700); talk(pick(['那我去沙发上窝着了。', '沙发最舒服。'])); await nap(1500); return; } else { pose('blink'); await nap(300); talk(pick(['好，就站这儿陪你。', '站着就站着。'])); } await rest(1500); }); return; } const l = link; hush(); if (l) open(l[0], l[1]); });
+  bub.addEventListener('click', e => { const a = e.target.closest && e.target.closest('[data-act]'); if (a) { const k = a.dataset.act; hush(); if (k === 'here' && mlink) return open(mlink[0], mlink[1]); if (k === 'book') return open(); if (k === 'dress') { S.modern = !S.modern; save(); poke = Date.now(); return run(async () => { pose('cover', 0); await nap(250); pose('blink'); await nap(250); talk(S.modern ? '换好了，现在是锦小姐。' : '换回来了，二娘在此。'); if (S.modern) return; loop('wave', [0, 1], 230); await nap(1200); await rest(1500); }); } S.lounge = k; save(); poke = Date.now(); run(async () => { if (k === 'sofa') { pose('sit'); await nap(700); talk(pick(['那我去沙发上窝着了。', '沙发最舒服。'])); await nap(1500); return; } else { pose('blink'); await nap(300); talk(pick(['好，就站这儿陪你。', '站着就站着。'])); } await rest(1500); }); return; } const l = link; hush(); if (l) open(l[0], l[1]); });
   // 抽一件：先抽没看过的，抽完一轮再洗牌
   let bag = [];
   const next = () => { if (!bag.length) { const a = every(), f = a.filter(q => !S.read[q.d + '/' + q.e.id]); bag = (f.length ? f : a).sort(() => Math.random() - .5); } return bag.pop(); };
@@ -258,7 +259,7 @@ export async function start(o) {
   hit.addEventListener('pointermove', e => { if (!drag) return; if (!moved) { if (Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 7) return; moved = true; hush(); tok++; drag.sofa = S.modern && SOFA.has(name); if (drag.sofa) mood(null); else { loop('lift', [0, 1], 170); mood('!'); } box.classList.add('up'); } put(e.clientX - drag.l, e.clientY - drag.t); });
   const drop = () => { if (!drag) return; const sf = drag.sofa; drag = null; box.classList.remove('up'); if (moved && sf) return run(async () => { const keep = name, kf = fi; await settle(); pose(keep, kf); if (Math.random() < .4) talk(pick(['沙发搬家啦。', '连人带沙发一起搬走？', '慢点慢点，手机要掉了。'])); await nap(1200); }); if (moved) run(async () => { pose('blink'); await nap(220); if (Math.random() < .6) talk(pick(['放我下来……哦，下来了。', S.modern ? '头发压乱了没有？' : '冠歪了没有？', '拎人之前，先说一声嘛。'])); pose('cover', 0); await nap(1200); if (waiting && S.wait) return tell(); await rest(800); }); };
   ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(t => hit.addEventListener(t, drop));
-  hit.addEventListener('click', () => { if (moved) { moved = false; return; } const l = !bub.hidden && link; hush(); if (l) return open(l[0], l[1]); if (!waiting) return menu(); open(); });
+  hit.addEventListener('click', () => { if (moved) { moved = false; return; } const l = !bub.hidden && link; hush(); menu(l); });
 
   // —— 史书
   const night = () => S.night == null ? (D.documentElement.dataset.theme ? D.documentElement.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme:dark)').matches) : S.night;
