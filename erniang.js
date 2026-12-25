@@ -111,13 +111,21 @@ export async function start(o) {
   const byr = id => { const b = list.find(q => q.id === id); const n = ((b && b.years) || '').match(/前?\d+/g) || []; return n.map(s => s[0] === '前' ? -s.slice(1) : +s); };
   const near = (a, b) => { if (a === b) return true; const x = byr(a), y = byr(b); if (!x.length || !y.length) return false; return Math.max(x[0], y[0]) - Math.min(x[x.length - 1], y[y.length - 1]) <= 150; };
   const pmap = id => { if (RX[id]) return RX[id]; const m = new Map();
-    const put = (k, e) => { if (k.length < 2) return; const q = m.get(k); if (!q || (q[4] !== id && e[4] === id)) m.set(k, e); };
+    const put = (k, e) => { if (k.length < 2) return; const q = m.get(k), G = q && q.g;
+      if (e[7]) { if (G) { if (G[0][4] === e[4]) G.push(e); else if (e[4] === id) m.set(k, { g: [e] }); } else if (!q || q[4] !== id || e[4] === id) m.set(k, { g: [e] }); return; }      // 同名称呼：存成一组，按年份挑
+      if (G) { if (G[0][4] !== id && e[4] === id) m.set(k, e); return; }
+      if (!q || (q[4] !== id && e[4] === id)) m.set(k, e); };
     for (const e of PP) { if (!near(id, e[4])) continue; if (!e[6] || e[4] === id) put(e[0], e); for (const a of e[1]) if (a[0] !== '@') put(a, e); else if (e[4] === id) put(a.slice(1), e); }
     const ks = [...m.keys()].sort((a, b) => b.length - a.length).map(k => k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
     return RX[id] = { m, re: ks.length ? new RegExp(ks.join('|'), 'g') : null }; };
   const ent = (id, ty, i) => PP.filter(e => e[4] === id && e[5].some(r => r[0] === ty && r[1] === i));
+  // 同名的后妃（窦太后、许皇后……）按眼下这段文字的年代挑人：有页面年份用页面年份，没有就看这段里别的人名的生卒年；都看不出来就不加链接，免得指错人
+  let CY = null;
+  const yrs = s => { const n = (s || '').match(/前?\d+/g); return n ? n.map(v => v[0] === '前' ? -v.slice(1) : +v) : []; };
+  const ctxY = (t, m, re) => { const a = []; for (const x of t.matchAll(re)) { const v = m.get(x[0]); if (v && !v.g) { const y = yrs(v[2]); if (y.length) a.push((y[0] + y[y.length - 1]) / 2); } } if (!a.length) return null; a.sort((p, q) => p - q); return a[a.length >> 1]; };
+  const choose = (w, t, m, re) => { if (!w || !w.g) return w; const v = w.g; let y = CY; if (y == null) y = ctxY(t, m, re); if (y == null) return null; let best = null, bd = 1e9; for (const e of v) { const [a, b] = e[7]; const dd = y < a ? a - y : y > b ? y - b : 0; if (dd < bd) { bd = dd; best = e; } } return bd <= 45 ? best : null; };
   const tp = (t, id, self) => { const { m, re } = pmap(id); if (!re || !t) return zyAll([t]); const out = [], seen = new Set(self || []); let i = 0;
-    for (const x of t.matchAll(re)) { const e = m.get(x[0]); if (seen.has(e) || NO.some(s => { const k = s.indexOf(x[0]); return k >= 0 && t.substr(x.index - k, s.length) === s; })) continue; seen.add(e); out.push(t.slice(i, x.index), pn(x[0], e, id)); i = x.index + x[0].length; }
+    for (const x of t.matchAll(re)) { const e = choose(m.get(x[0]), t, m, re); if (!e) continue; if (seen.has(e) || NO.some(s => { const k = s.indexOf(x[0]); return k >= 0 && t.substr(x.index - k, s.length) === s; })) continue; seen.add(e); out.push(t.slice(i, x.index), pn(x[0], e, id)); i = x.index + x[0].length; }
     out.push(t.slice(i)); return zyAll(out); };
   const P = (t, id, self, c) => el('p', c || '', null, tp(t, id, self));
   let pop = null;
@@ -320,19 +328,26 @@ export async function start(o) {
     const B = k.bios || {}, fy = y => y < 0 ? '前' + (-y) : '' + y, of = (k.par || {}).of || {};
     const R = k.rulers.map((r, i) => { const b = B[r[0] + '|' + r[1]] || {}; return { r, i, b, st: b.st || k.name, sg: segs(r), it: [] }; });
     const secs = []; R.forEach(x => { if (!secs.includes(x.st)) secs.push(x.st); });
-    const pre = {}; const put = (x, y, n) => x ? x.it.push([y, n]) : null;
+    const pre = {}, post = {}; const put = (x, y, n) => x ? x.it.push([y, n]) : null;
     const pick = (cand, s) => { let best = null, bs = -1e9; for (const x of cand) for (const [p, q] of x.sg) if (p <= s && s <= q && p > bs) { best = x; bs = p; } if (best) return best;
       for (const x of cand) for (const [p] of x.sg) if (p <= s && p > bs) { best = x; bs = p; } return best; };
     let last = null;
     k.events.forEach((e, ei) => {
       const [s] = espan(k, e), sts = (of[e.id] || '').split(' ').filter(Boolean);
       let cand = R.filter(x => x.sg.length && (!sts.length ? x.st === secs[0] : sts.includes(x.st))); if (!cand.length) cand = R.filter(x => x.sg.length && x.st === secs[0]);
-      let x = s != null && cand.length ? pick(cand, s) : null;
-      if (!x) x = R.find(z => (z.b.e || []).includes(e.id)) || last;
-      if (!x && s != null && cand.length) { (pre[cand[0].st] = pre[cand[0].st] || []).push(e); return; }
-      if (!x) x = R[0]; last = x; put(x, s == null ? null : s, node(d, e));
+      // 先看年份落在谁的在位期里；落不进去，看哪位君主的生平里点名了这件事；再不行，在两朝之间的空当里找年份最近的一位；比所有君主都早的放最前，比所有都晚的放最后
+      let x = null;
+      if (s != null) for (const z of cand) for (const [p, q] of z.sg) if (p <= s && s <= q && (!x || p > x.__p)) { x = z; x.__p = p; }
+      if (!x) x = R.find(z => (z.b.e || []).includes(e.id)) || null;
+      if (!x && s != null && cand.length) {
+        const lo = Math.min(...cand.flatMap(z => z.sg.map(g => g[0]))), hi = Math.max(...cand.flatMap(z => z.sg.map(g => g[1])));
+        if (s < lo) { (pre[cand[0].st] = pre[cand[0].st] || []).push(e); return; }
+        if (s > hi) { (post[cand[0].st] = post[cand[0].st] || []).push(e); return; }
+        let bd = 1e9; for (const z of cand) for (const [p, q] of z.sg) { const dd = s < p ? p - s : s - q; if (dd < bd) { bd = dd; x = z; } }
+      }
+      if (!x) x = last || R[0]; last = x; put(x, s == null ? null : s, node(d, e));
     });
-    R.forEach(x => { if (!x.b.x) return; for (const sn of x.b.x.split(/(?<=。)/)) { const m = sn.trim().match(/^(?:公元)?约?(前)?(\d{1,4})年/); if (!m) continue; const y = m[1] ? -m[2] : +m[2]; if (x.it.some(([q, n]) => q === y && n.classList.contains('nd'))) continue; put(x, y, el('div', 'sm', null, [el('span', 'y', fy(y) + '年'), P(sn.trim().replace(/^(?:公元)?约?前?\d{1,4}年，?/, ''), d)])); } });
+    R.forEach(x => { if (!x.b.x) return; for (const sn of x.b.x.split(/(?<=。)/)) { const m = sn.trim().match(/^(?:公元)?约?(前)?(\d{1,4})年/); if (!m) continue; const y = m[1] ? -m[2] : +m[2]; if (x.sg.length && (y < Math.min(...x.sg.map(g => g[0])) - 1 || y > Math.max(...x.sg.map(g => g[1])))) continue; if (x.it.some(([q, n]) => q === y && n.classList.contains('nd'))) continue; CY = y; put(x, y, el('div', 'sm', null, [el('span', 'y', fy(y) + '年'), P(sn.trim().replace(/^(?:公元)?约?前?\d{1,4}年，?/, ''), d)])); } });
     [...((k.par || {}).states || []), ...(k.nh ? [{ name: secs[0], n: k.nh }] : [])].forEach(s => (s.n || []).forEach(([nm, a]) => { if (/[王公侯]$/.test(nm)) return; const c = R.filter(x => x.st === s.name && x.sg.length); if (!c.length) return; const x = pick(c, a); if (x) put(x, a, el('div', 'sm nh2', null, [el('span', 'y', fy(a) + '年'), el('span', '', '改元' + nm)])); }));
     const Y = k.years.split('–'), E = k.ends || (list.find(q => q.id === d) || {}).ends || [[Y[0], k.name + '开始'], [Y[Y.length - 1], k.name + '结束']];
     const t = el('div', 'tl'); t.append(el('div', 'end', null, [el('span', 'y', E[0][0]), el('b', '', E[0][1])]));
@@ -345,8 +360,9 @@ export async function start(o) {
         t.append(btn('rk', null, () => king(d, x.i, pg.scrollTop), [el('span', 'y', x.r[2].split('，')[0]), el('b', '', null, zyAll([x.r[0] + '　' + x.r[1]])), el('i', '', '生平 ›')]));
         x.it.map((v, n) => [v[0] == null ? 1e9 : v[0], n, v[1]]).sort((p, q) => p[0] - q[0] || p[1] - q[1]).forEach(v => t.append(v[2]));
       });
+      if ((post[st] || []).length && secs.length > 1) { t.append(el('div', 'era sub', st + '之后')); post[st].forEach(e => t.append(node(d, e))); }
     });
-    if (secs.length < 2) t.append(el('div', 'end last', null, [el('span', 'y', E[1][0]), el('b', '', E[1][1])]));
+    if (secs.length < 2) { t.append(el('div', 'end last', null, [el('span', 'y', E[1][0]), el('b', '', E[1][1])])); const ps = post[secs[0]] || []; if (ps.length) { t.append(el('div', 'era sub', k.name + '亡后的余波')); ps.forEach(e => t.append(node(d, e))); } }
     return jp ? el('div', '', null, [jp, t]) : t;
   }
   const LB = ['chunqiu', 'zhanguo', 'sanguo', 'jin', 'nbc', 'wudai', 'liaojin'], laneX = {};
@@ -439,7 +455,7 @@ export async function start(o) {
   }
   function king(d, i, top, org) {
     if (!org) org = cur && cur.ev ? { id: cur.id, ev: cur.ev } : { id: (cur && cur.id) || d, tab: (cur && cur.tab) || 'ki', top: top == null ? 0 : top };
-    const k = books[d], r = k.rulers[i], b = (k.bios || {})[r[0] + '|' + r[1]] || {}, [a, z] = reign(r); cur = { id: d, tab: 'ki' }; strip();
+    const k = books[d], r = k.rulers[i], b = (k.bios || {})[r[0] + '|' + r[1]] || {}, [a, z] = reign(r); cur = { id: d, tab: 'ki' }; strip(); CY = a != null ? (a + (z == null ? a : z)) / 2 : null;
     const ev = b.e ? b.e.map(x => find(d, x)).filter(Boolean) : k.events.filter(e => { const [p, q] = espan(k, e); return p <= z && q >= a && (!b.st || !k.par || (k.par.of[e.id] || '').split(' ').includes(b.st)); });
     const t = el('div', 'tl'); ev.forEach(e => t.append(node(d, e)));
     const go = j => btn('', k.rulers[j][0] + '　' + k.rulers[j][1], () => king(d, j, top, org));
@@ -451,7 +467,7 @@ export async function start(o) {
       el('div', 'nx', null, [i ? go(i - 1) : el('span'), i < k.rulers.length - 1 ? go(i + 1) : el('span')]));
   }
   const SEC = [['ev', '时间轴'], ['in', '总述'], ['zh', '诸侯'], ['xing', '兴亡'], ['par', '并列时间轴'], ['ki', '帝王'], ['guan', '官制'], ['gong', '后宫'], ['ren', '人物'], ['dian', '典故'], ['gua', '八卦'], ['fa', '发明']];
-  const item = (q, i, d, tab) => { const me = tab === 'ren' ? ent(d, 'r', i) : []; const c = el('article', 'it', null, [el('h4', '', null, [...zyAll([q.t]), q.m && el('small', '', q.m === '？' ? '生卒年不详' : q.m)].filter(Boolean)), ...q.x.split('\n').map(p => P(p, d, me)), q.q && el('p', 'qt', null, [...(q.dup ? [] : zyAll(['“' + q.q + '”'])), el('small', '', src(q.s))]), q.n && el('p', 'dn', null, [el('b', '', '存疑　'), ...zyAll([q.n])])]); c.dataset.i = i; return c; };
+  const item = (q, i, d, tab) => { const me = tab === 'ren' ? ent(d, 'r', i) : []; { const y = tab === 'ren' ? yrs(q.m) : []; CY = y.length ? (y[0] + y[y.length - 1]) / 2 : null; } const c = el('article', 'it', null, [el('h4', '', null, [...zyAll([q.t]), q.m && el('small', '', q.m === '？' ? '生卒年不详' : q.m)].filter(Boolean)), ...q.x.split('\n').map(p => P(p, d, me)), q.q && el('p', 'qt', null, [...(q.dup ? [] : zyAll(['“' + q.q + '”'])), el('small', '', src(q.s))]), q.n && el('p', 'dn', null, [el('b', '', '存疑　'), ...zyAll([q.n])])]); c.dataset.i = i; return c; };
   const row = (d, e, sub) => btn('row', null, () => { from = pg.scrollTop; event(d, e.id); }, [el('span', 'y', e.y), el('span', '', null, [el('span', '', e.t), sub]), el('em', '', S.read[d + '/' + e.id] ? '看过' : '')]);
   // 同年：几国并立时，选一个年份，看各国谁在位、年号第几年、正发生什么
   const yr = {};
@@ -495,6 +511,7 @@ export async function start(o) {
       return c; })];
   }
   function dynasty(id, tab = 'ev', top) {
+    CY = null;
     const d = list.find(q => q.id === id), k = books[id]; cur = { id, tab }; strip(); const a = dyn.querySelector('[aria-current=true]'); if (a) dyn.scrollLeft = a.offsetLeft - dyn.clientWidth / 2 + a.offsetWidth / 2;
     if (!k) return show(el('h3', '', `${d.name}（${d.years}）`), el('p', '', '这一册还空着，没写呢。先看看写好的吧。'), el('div', 'rel', null, list.filter(q => books[q.id]).map(q => btn('', q.name, () => dynasty(q.id)))));
     const t = el('div', 'tabs', null, SEC.filter(([v]) => 'ev in ki'.includes(v) || v === 'par' && k.par && !LB.includes(id) || (k[v] || []).length).map(([v, n]) => { const b = btn('', n, () => dynasty(id, v, pg.scrollTop)); b.setAttribute('aria-pressed', String(v === tab)); return b; }));
@@ -509,7 +526,7 @@ export async function start(o) {
     const on = pg.querySelector('.tabs [aria-pressed=true]'); if (on) on.parentNode.scrollLeft = on.offsetLeft - 60;
   }
   function event(d, id) {
-    const e = find(d, id), k = books[d]; if (!e) return dynasty(d); const all = k.events, i = all.indexOf(e); const ft = cur && cur.id === d ? cur.ev ? cur.ft : cur.tab : 'ev'; cur = { id: d, ev: id, ft }; strip(); S.read[d + '/' + id] = 1; save();
+    const e = find(d, id), k = books[d]; if (!e) return dynasty(d); const all = k.events, i = all.indexOf(e); { const y = espan(k, e); CY = y[0] == null ? null : (y[0] + y[1]) / 2; } const ft = cur && cur.id === d ? cur.ev ? cur.ft : cur.tab : 'ev'; cur = { id: d, ev: id, ft }; strip(); S.read[d + '/' + id] = 1; save();
     const go = q => btn('', `${q.y}　${q.t}`, () => event(d, q.id)), top = from;
     const dl = el('div', 'tx'); [['起因', e.a], ['经过', e.b], ['结果', e.c], ['影响', e.d]].forEach(([a, b]) => dl.append(el('h3', '', null, zyAll([a])), ...b.split('\n').map(p => P(p, d))));
     const doubt = e.n && el('div', 'doubt', null, [el('b', '', '存疑与补充　'), e.n]);
